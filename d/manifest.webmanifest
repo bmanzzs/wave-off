@@ -1,16 +1,18 @@
 {
   "name": "Wave FPS",
   "short_name": "WaveFPS",
-  "description": "A first-person wave shooter that runs in the browser.",
+  "description": "Neon wave-survival first-person shooter. Left stick moves, right stick aims, hold fire.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0e1a",
-  "theme_color": "#0b0e1a",
+  "background_color": "#070512",
+  "theme_color": "#070512",
+  "categories": ["games", "action"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

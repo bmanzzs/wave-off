@@ -8,7 +8,7 @@ Six AI coding agents got the same one-shot prompt: a simple first-person shooter
 
 - Qwen 3.8 Flash-Next 125B, 3-bit across both cards, running locally on a home NAS with two Tesla V100s (the first of these runs, on an older engine build)
 - Qwen 3.8 27B, 6-bit, same NAS
-- Qwen4 35B-A3B, 8-bit, same NAS
+- Qwen4 35B-A3B, 8-bit, same NAS (its third try is shown: the first built a flat 2D raycaster instead of real 3D, and the second wrote a garbled line that stopped the game loading)
 - Inkling 2 Mini 26B, 8-bit, same NAS (one card)
 - Claude Sonnet 5.5 (Claude Code)
 - Gemini 4 Neon, High (Antigravity)

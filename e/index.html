@@ -1,329 +1,165 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#070b18" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <title>WAVE-FPS</title>
-  <link rel="stylesheet" href="./styles.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Wave FPS</title>
+<meta name="description" content="Wave FPS: a fast mobile first-person shooter. Defend the arena against endless waves of enemies.">
+<meta name="theme-color" content="#0b0e1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --accent: #ff4d5e;
+    --accent2: #ffb454;
+    --ink: #e8ecf8;
+    --panel: rgba(12, 16, 34, 0.72);
+    --line: rgba(255,255,255,0.14);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width:100%; height:100%; overflow:hidden; background:#0b0e1a;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color:var(--ink);
+    touch-action: none; user-select:none; -webkit-user-select:none;
+  }
+  #app { position:fixed; inset:0; }
+  canvas#game { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; pointer-events:none; z-index:5; display:flex; flex-direction:column; justify-content:space-between; padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+  .hud-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .hud-panel {
+    background: var(--panel); border:1px solid var(--line); border-radius:18px;
+    padding: 12px 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+  }
+  #health-wrap { min-width: 34vw; }
+  .hud-label { font-size:13px; letter-spacing:2.5px; text-transform:uppercase; color:#9aa6c8; font-weight:700; margin-bottom:6px; }
+  #health-bar { width:100%; height:20px; border-radius:10px; background:rgba(255,255,255,0.10); overflow:hidden; box-shadow: inset 0 2px 6px rgba(0,0,0,0.5); }
+  #health-fill { height:100%; width:100%; border-radius:10px; background: linear-gradient(90deg,#ff3d55,#ff8a5c); transition: width .18s ease; box-shadow: 0 0 14px rgba(255,77,94,0.7); }
+  #health-text { font-size:22px; font-weight:800; margin-top:5px; letter-spacing:1px; }
+  #stats { text-align:right; font-size:15px; font-weight:700; line-height:1.55; }
+  #wave-big { font-size:30px; font-weight:900; letter-spacing:1px; color:var(--accent2); text-shadow:0 2px 12px rgba(255,180,84,0.4); }
+  #enemies-left { color:#ffb0ba; }
+  #score-line { color:#c8d2f0; font-size:18px; letter-spacing:1px; }
+
+  /* crosshair */
+  #crosshair { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:clamp(58px, 15vw, 78px); height:clamp(58px, 15vw, 78px); z-index:6; pointer-events:none; }
+  #crosshair::before, #crosshair::after,
+  #crosshair .v, #crosshair .h { content:""; position:absolute; background:#fff; box-shadow:0 0 6px rgba(255,255,255,0.9); }
+  #crosshair .v { left:50%; top:0; width:4px; height:16px; transform:translateX(-50%); }
+  #crosshair .h { top:50%; left:0; height:4px; width:16px; transform:translateY(-50%); }
+  #crosshair .v2 { left:50%; bottom:0; width:4px; height:16px; transform:translateX(-50%); }
+  #crosshair .h2 { top:50%; right:0; height:4px; width:16px; transform:translateY(-50%); }
+  #crosshair .dot { position:absolute; left:50%; top:50%; width:7px; height:7px; border-radius:50%; background:var(--accent); transform:translate(-50%,-50%); box-shadow:0 0 8px var(--accent); }
+  #crosshair.hit { animation: crossPop .18s ease; }
+  @keyframes crossPop { 50% { transform: translate(-50%,-50%) scale(1.5); } }
+
+  /* banner */
+  #banner { position:absolute; left:50%; top:26%; transform:translateX(-50%) scale(.9); z-index:7;
+    font-size: clamp(38px, 9vw, 84px); font-weight:900; letter-spacing:6px; text-transform:uppercase;
+    color:#fff; text-shadow:0 0 30px rgba(255,77,94,.8), 0 6px 30px rgba(0,0,0,.7);
+    opacity:0; transition: opacity .3s, transform .3s; pointer-events:none; white-space:nowrap; }
+  #banner.show { opacity:1; transform:translateX(-50%) scale(1); }
+  #banner .sub { display:block; text-align:center; font-size:16px; letter-spacing:4px; color:#ffb0b8; margin-top:8px; }
+
+  /* ---------- touch controls ---------- */
+  #joystick { position:absolute; z-index:9; width:130px; height:130px; border-radius:50%;
+    border:2px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.06);
+    display:none; pointer-events:none; }
+  #joy-knob { position:absolute; left:50%; top:50%; width:56px; height:56px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #8f9cc9); box-shadow:0 4px 16px rgba(0,0,0,.5);
+    transform:translate(-50%,-50%); }
+  #fire-btn {
+    position:absolute; right: 26px; bottom: calc(30px + env(safe-area-inset-bottom)); z-index:10;
+    width:104px; height:104px; border-radius:50%; pointer-events:auto;
+    background: radial-gradient(circle at 35% 30%, #ff7a6e, #d61f36);
+    border:3px solid rgba(255,255,255,0.55);
+    box-shadow: 0 10px 30px rgba(214,31,54,0.55), inset 0 -8px 18px rgba(0,0,0,.35);
+    color:#fff; font-size:20px; font-weight:900; letter-spacing:2px; text-transform:uppercase;
+    display:flex; align-items:center; justify-content:center; text-shadow:0 2px 6px rgba(0,0,0,.5);
+    touch-action:none;
+  }
+  #fire-btn:active { transform:scale(.93); box-shadow:0 4px 16px rgba(214,31,54,.55), inset 0 -8px 18px rgba(0,0,0,.4); }
+  @media (hover:hover) and (pointer:fine) {
+    #fire-btn, #joystick { display:none !important; }
+    #desktop-hint { display:block !important; }
+  }
+  #desktop-hint { display:none; position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:8;
+    font-size:14px; color:#8f9cc9; letter-spacing:1px; background:var(--panel); padding:8px 18px; border-radius:20px; border:1px solid var(--line); }
+
+  /* vignette flash on damage */
+  #dmg-flash { position:absolute; inset:0; z-index:8; pointer-events:none; opacity:0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(255,30,50,0.55) 100%); transition: opacity .12s; }
+  #dmg-flash.on { opacity:1; }
+
+  /* screens */
+  .screen { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px;
+    background: radial-gradient(ellipse at 50% 35%, rgba(32,18,44,0.88), rgba(6,8,18,0.96) 75%); backdrop-filter: blur(6px); text-align:center; padding:24px; }
+  .screen h1 { font-size: clamp(44px, 12vw, 92px); font-weight:900; letter-spacing:4px; line-height:1.05;
+    background: linear-gradient(180deg,#ffffff,#ffb0a0 55%,#ff4d5e); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow: 0 10px 40px rgba(255,77,94,0.35); }
+  .screen .tagline { font-size: clamp(15px, 3.6vw, 21px); color:#aab4d4; max-width:520px; line-height:1.5; }
+  .big-btn { pointer-events:auto; cursor:pointer; font-size: clamp(18px, 4.6vw, 26px); font-weight:900; letter-spacing:3px; text-transform:uppercase;
+    color:#1a0b10; padding:20px 46px; border-radius:999px; border:none;
+    background: linear-gradient(180deg,#ffd76e,#ff8a4d); box-shadow:0 12px 40px rgba(255,150,80,0.45), inset 0 2px 0 rgba(255,255,255,.7);
+    transition: transform .12s; }
+  .big-btn:active { transform:scale(.95); }
+  .controls-box { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; max-width:560px; }
+  .ctrl-chip { background:rgba(255,255,255,0.07); border:1px solid var(--line); border-radius:14px; padding:10px 16px; font-size:15px; color:#c8d2f0; }
+  .ctrl-chip b { color:#fff; display:block; font-size:17px; letter-spacing:1px; margin-bottom:2px; }
+  #gameover-stats { font-size:20px; color:#c8d2f0; line-height:1.7; }
+  #gameover-stats b { color:#ffd76e; font-size:26px; }
+  .hidden { display:none !important; }
+</style>
 </head>
 <body>
-  <!-- Fullscreen 3D WebGL2 Canvas -->
-  <canvas id="game-canvas" aria-label="WAVE-FPS 3D Viewport"></canvas>
+<div id="app">
+  <canvas id="game"></canvas>
 
-  <!-- Floating 3D-Projected Damage Numbers Layer -->
-  <div id="floating-layer" aria-hidden="true"></div>
-
-  <!-- ================= IN-GAME HUD ================= -->
-  <div id="hud" class="hud hidden">
-    <!-- Invisible Fullscreen Touch Zones (Left = Move, Right = Aim) -->
-    <div id="move-zone" class="touch-zone move-zone"></div>
-    <div id="aim-zone" class="touch-zone aim-zone"></div>
-
-    <!-- Top Status Row -->
-    <header class="hud-top">
-      <!-- Top Left: Live Neon Radar + Vitals -->
-      <div class="hud-top-left">
-        <div class="radar-shell" aria-label="Enemy Radar">
-          <canvas id="radar-canvas" width="160" height="160"></canvas>
-          <div class="radar-ring"></div>
-        </div>
-
-        <div class="vitals-card glass-panel">
-          <div class="vital-row">
-            <span class="vital-tag shield-tag">SHD</span>
-            <div class="bar-track">
-              <div id="shield-bar" class="bar-fill shield-fill" style="width: 100%"></div>
-            </div>
-            <span id="shield-val" class="vital-num shield-num">100</span>
-          </div>
-          <div class="vital-row">
-            <span class="vital-tag hp-tag">HP</span>
-            <div class="bar-track">
-              <div id="hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
-            </div>
-            <span id="hp-val" class="vital-num hp-num">100</span>
-          </div>
-        </div>
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-panel" id="health-wrap">
+        <div class="hud-label">Health</div>
+        <div id="health-bar"><div id="health-fill"></div></div>
+        <div id="health-text">100</div>
       </div>
-
-      <!-- Top Center: Wave & Hostiles Pill -->
-      <div class="wave-card glass-panel">
-        <div class="wave-block">
-          <span class="hud-label">WAVE</span>
-          <span id="wave-num" class="hud-big cyan-glow">01</span>
-        </div>
-        <div class="wave-divider"></div>
-        <div class="wave-block">
-          <span class="hud-label">HOSTILES</span>
-          <span id="enemies-left" class="hud-big magenta-glow">06</span>
-        </div>
-      </div>
-
-      <!-- Top Right: Score + Combo + Pause/Settings -->
-      <div class="hud-top-right">
-        <div class="score-card glass-panel">
-          <span class="hud-label">SCORE</span>
-          <span id="score-val" class="hud-big">0</span>
-          <span id="combo-badge" class="combo-badge hidden">x2 COMBO</span>
-        </div>
-
-        <button id="btn-pause" class="icon-btn glass-panel" type="button" aria-label="Pause & Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <line x1="8" y1="5" x2="8" y2="19"></line>
-            <line x1="16" y1="5" x2="16" y2="19"></line>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- Center Crosshair + Hitmarker + Directional Damage Arcs -->
-    <div id="reticle-wrap" class="reticle-wrap" aria-hidden="true">
-      <div id="damage-arc-layer" class="damage-arc-layer"></div>
-      <div id="crosshair" class="crosshair">
-        <span class="ch-tick ch-top"></span>
-        <span class="ch-tick ch-bottom"></span>
-        <span class="ch-tick ch-left"></span>
-        <span class="ch-tick ch-right"></span>
-        <span class="ch-dot"></span>
-      </div>
-      <div id="hitmarker" class="hitmarker">
-        <span class="hm-line hm-1"></span>
-        <span class="hm-line hm-2"></span>
-        <span class="hm-line hm-3"></span>
-        <span class="hm-line hm-4"></span>
-      </div>
-    </div>
-
-    <!-- Wave Announcement Banner -->
-    <div id="wave-banner" class="wave-banner hidden" aria-live="polite">
-      <div id="banner-title" class="banner-title">WAVE 01</div>
-      <div id="banner-sub" class="banner-sub">HOSTILES INCOMING</div>
-    </div>
-
-    <!-- Bottom Controls Row (Ergonomic for S24+ Thumbs) -->
-    <div class="hud-bottom">
-      <!-- Left Virtual Joystick -->
-      <div class="stick-wrap">
-        <div id="stick-base" class="stick-base">
-          <div class="stick-chevrons">
-            <span class="chev chev-u"></span>
-            <span class="chev chev-d"></span>
-            <span class="chev chev-l"></span>
-            <span class="chev chev-r"></span>
-          </div>
-          <div id="stick-knob" class="stick-knob"></div>
-        </div>
-        <span class="control-hint">MOVE</span>
-      </div>
-
-      <!-- Bottom Center-Right Ammo Readout -->
-      <div class="ammo-card glass-panel">
-        <div class="ammo-top">
-          <span id="ammo-cur" class="ammo-cur">30</span>
-          <span class="ammo-sep">/</span>
-          <span id="ammo-max" class="ammo-max">30</span>
-        </div>
-        <div class="ammo-bar-track">
-          <div id="ammo-bar" class="ammo-bar-fill" style="width: 100%"></div>
-        </div>
-        <span id="ammo-status" class="ammo-status">VX-9 PULSE</span>
-      </div>
-
-      <!-- Right Action Cluster: Fire (with aim-drag), Reload, Dash, Jump -->
-      <div class="action-cluster">
-        <button id="btn-jump" class="action-btn secondary-btn btn-jump" type="button" aria-label="Jump">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 19V5"></path>
-            <path d="M6 11l6-6 6 6"></path>
-          </svg>
-          <span>JUMP</span>
-        </button>
-
-        <button id="btn-dash" class="action-btn secondary-btn btn-dash" type="button" aria-label="Dash">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
-          </svg>
-          <span>DASH</span>
-          <div id="dash-cd" class="cd-overlay"></div>
-        </button>
-
-        <button id="btn-reload" class="action-btn secondary-btn btn-reload" type="button" aria-label="Reload">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-            <polyline points="21 3 21 9 15 9"></polyline>
-          </svg>
-          <span>RELOAD</span>
-        </button>
-
-        <button id="btn-fire" class="action-btn fire-btn" type="button" aria-label="Fire Weapon">
-          <div class="fire-ring"></div>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-            <circle cx="12" cy="12" r="7"></circle>
-            <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
-            <line x1="12" y1="2" x2="12" y2="5"></line>
-            <line x1="12" y1="19" x2="12" y2="22"></line>
-            <line x1="2" y1="12" x2="5" y2="12"></line>
-            <line x1="19" y1="12" x2="22" y2="12"></line>
-          </svg>
-          <span>FIRE</span>
-        </button>
+      <div class="hud-panel" id="stats">
+        <div id="wave-big">WAVE 1</div>
+        <div id="enemies-left">Enemies: 0</div>
+        <div id="score-line">SCORE 0</div>
       </div>
     </div>
   </div>
 
-  <!-- ================= TITLE OVERLAY ================= -->
-  <section id="screen-title" class="overlay-screen">
-    <div class="title-card glass-panel">
-      <div class="title-badge">CYBER ARENA SHOOTER</div>
-      <h1 class="game-logo">
-        <span class="logo-wave">WAVE</span><span class="logo-dash">-</span><span class="logo-fps">FPS</span>
-      </h1>
-      <p class="title-tagline">Survive escalating neon cyber-mech waves with smooth touch or desktop controls.</p>
+  <div id="crosshair"><div class="v"></div><div class="h"></div><div class="v2"></div><div class="h2"></div><div class="dot"></div></div>
+  <div id="banner"></div>
+  <div id="dmg-flash"></div>
 
-      <div id="best-score-pill" class="best-pill hidden">
-        BEST SCORE: <strong id="best-score-val">0</strong> &nbsp;•&nbsp; BEST WAVE: <strong id="best-wave-val">01</strong>
-      </div>
+  <div id="joystick"><div id="joy-knob"></div></div>
+  <button id="fire-btn">FIRE</button>
+  <div id="desktop-hint">Click to lock mouse &nbsp;•&nbsp; WASD move &nbsp;•&nbsp; click fire</div>
 
-      <div class="controls-preview">
-        <div class="ctrl-chip">
-          <span class="ctrl-icon">🕹️</span>
-          <div>
-            <strong>Left Thumb</strong>
-            <span>Move &amp; Strafe</span>
-          </div>
-        </div>
-        <div class="ctrl-chip">
-          <span class="ctrl-icon">🎯</span>
-          <div>
-            <strong>Right Swipe</strong>
-            <span>Up=Up • Down=Down</span>
-          </div>
-        </div>
-        <div class="ctrl-chip">
-          <span class="ctrl-icon">⚡</span>
-          <div>
-            <strong>Hold Fire</strong>
-            <span>Shoot &amp; Aim Together</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="title-actions">
-        <button id="btn-play" class="primary-cta" type="button">
-          <span>DEPLOY TO ARENA</span>
-        </button>
-        <div class="title-sub-actions">
-          <button id="btn-open-settings" class="secondary-cta" type="button">SETTINGS</button>
-          <button id="btn-fullscreen-title" class="secondary-cta" type="button">FULLSCREEN</button>
-        </div>
-      </div>
+  <div id="menu" class="screen">
+    <h1>WAVE FPS</h1>
+    <div class="tagline">Defend the arena. Hold the line. Survive the endless waves.</div>
+    <button class="big-btn" id="start-btn">Start Fight</button>
+    <div class="controls-box">
+      <div class="ctrl-chip"><b>Left thumb</b>move</div>
+      <div class="ctrl-chip"><b>Right thumb</b>aim</div>
+      <div class="ctrl-chip"><b>FIRE</b>shoot</div>
+      <div class="ctrl-chip"><b>Desktop</b>WASD + mouse</div>
     </div>
-  </section>
+  </div>
 
-  <!-- ================= PAUSE / SETTINGS OVERLAY ================= -->
-  <section id="screen-settings" class="overlay-screen hidden">
-    <div class="modal-card glass-panel">
-      <div class="modal-header">
-        <h2 id="settings-title">TACTICAL SETTINGS</h2>
-        <button id="btn-close-settings" class="close-x" type="button" aria-label="Close">✕</button>
-      </div>
+  <div id="gameover" class="screen hidden">
+    <h1>KNOCKED OUT</h1>
+    <div id="gameover-stats"></div>
+    <button class="big-btn" id="restart-btn">Play Again</button>
+  </div>
+</div>
 
-      <div class="settings-list">
-        <div class="setting-row">
-          <div class="setting-meta">
-            <label for="opt-sens">Aim Sensitivity</label>
-            <span id="opt-sens-val" class="setting-val">1.0x</span>
-          </div>
-          <input id="opt-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
-        </div>
-
-        <div class="setting-row">
-          <div class="setting-meta">
-            <label>HUD &amp; Button Size</label>
-            <span class="setting-hint">Tuned for Galaxy S24+</span>
-          </div>
-          <div class="seg-group" id="opt-uiscale">
-            <button type="button" data-val="0.9">Compact</button>
-            <button type="button" data-val="1.0" class="selected">Large</button>
-            <button type="button" data-val="1.16">XL</button>
-          </div>
-        </div>
-
-        <div class="setting-row">
-          <div class="setting-meta">
-            <label>Graphics &amp; Bloom</label>
-          </div>
-          <div class="seg-group" id="opt-quality">
-            <button type="button" data-val="high" class="selected">High + Bloom</button>
-            <button type="button" data-val="smooth">Ultra Smooth</button>
-          </div>
-        </div>
-
-        <div class="setting-row toggle-row">
-          <div class="setting-meta">
-            <label for="opt-autofire">Auto-Fire on Target</label>
-            <span class="setting-hint">Fires automatically when aiming at an enemy</span>
-          </div>
-          <label class="switch">
-            <input id="opt-autofire" type="checkbox" />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="setting-row toggle-row">
-          <div class="setting-meta">
-            <label for="opt-sound">Synth Sound Effects</label>
-          </div>
-          <label class="switch">
-            <input id="opt-sound" type="checkbox" checked />
-            <span class="slider"></span>
-          </label>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button id="btn-resume" class="primary-cta hidden" type="button">RESUME BATTLE</button>
-        <button id="btn-fullscreen-modal" class="secondary-cta" type="button">TOGGLE FULLSCREEN</button>
-        <button id="btn-quit" class="danger-cta hidden" type="button">MAIN MENU</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================= GAME OVER OVERLAY ================= -->
-  <section id="screen-gameover" class="overlay-screen hidden">
-    <div class="modal-card glass-panel gameover-card">
-      <div class="title-badge danger-badge">SIGNAL LOST</div>
-      <h2 class="gameover-title">SYSTEM OVERRUN</h2>
-
-      <div class="stats-grid">
-        <div class="stat-box">
-          <span class="stat-label">WAVE REACHED</span>
-          <strong id="go-wave" class="stat-val cyan-glow">01</strong>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">FINAL SCORE</span>
-          <strong id="go-score" class="stat-val magenta-glow">0</strong>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">ELIMINATIONS</span>
-          <strong id="go-kills" class="stat-val">0</strong>
-        </div>
-        <div class="stat-box">
-          <span class="stat-label">HEADSHOTS</span>
-          <strong id="go-headshots" class="stat-val gold-glow">0</strong>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button id="btn-retry" class="primary-cta" type="button">PLAY AGAIN</button>
-        <button id="btn-go-menu" class="secondary-cta" type="button">MAIN MENU</button>
-      </div>
-    </div>
-  </section>
-
-  <script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/game.js"></script>
 </body>
 </html>

@@ -3,138 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#05070d">
+<meta name="theme-color" content="#0b0620">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>WAVE FPS</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305070d'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%2318d4ff' stroke-width='5'/%3E%3Cpath d='M32 6v14M32 44v14M6 32h14M44 32h14' stroke='%23ff3d8a' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css">
-<script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }
-</script>
+<title>Wave FPS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="gl"></canvas>
+<div id="app">
+  <canvas id="scene"></canvas>
 
-<!-- ===================== HUD ===================== -->
-<div id="hud" class="hidden">
-  <div id="hpPanel" class="panel">
-    <svg class="ico" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21.4 10.6 20C5.4 15.2 2 12.1 2 8.3 2 5.2 4.4 3 7.4 3c1.7 0 3.4.8 4.6 2.1C13.2 3.8 14.900 3 16.600 3 19.600 3 22 5.200 22 8.300c0 3.800-3.400 6.900-8.600 11.700z"/></svg>
-    <div class="hpwrap">
-      <div class="hpbar"><div id="hpGhost"></div><div id="hpFill"></div></div>
+  <!-- ============ HUD ============ -->
+  <div id="hud">
+    <div id="topbar">
+      <div class="chip" id="waveChip"><span class="chipLabel">WAVE</span><span id="waveNum">1</span></div>
+      <div class="chip" id="enemyChip"><span id="enemyCount">0</span><span class="chipLabel">LEFT</span></div>
+      <div id="topRight">
+        <div class="chip" id="scoreBox"><span class="chipLabel">SCORE</span><span id="scoreVal">0</span></div>
+        <button id="pauseBtn" aria-label="Pause">❚❚</button>
+      </div>
     </div>
-    <div id="hpText">100</div>
-  </div>
 
-  <div id="wavePanel" class="panel">
-    <div class="cell"><div class="lbl">WAVE</div><div id="waveNum" class="big">1</div></div>
-    <div class="sep"></div>
-    <div class="cell"><div class="lbl">HOSTILES</div><div id="foes" class="big">0</div></div>
-  </div>
-
-  <div id="scorePanel" class="panel">
-    <div class="lbl">SCORE</div>
-    <div id="score" class="big">0</div>
-    <div id="combo"></div>
-  </div>
-
-  <button id="pauseBtn" aria-label="Pause">
-    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4h3.500v16H7zM13.500 4H17v16h-3.500z"/></svg>
-  </button>
-
-  <div id="ammoPanel">
-    <div id="wname">AR-7 PULSE RIFLE</div>
-    <div class="ammorow"><span id="ammoNow">30</span><span id="ammoMax">/ 30</span></div>
-    <div id="ammoBar"><div id="ammoFill"></div></div>
-    <div id="reloadTxt">RELOADING</div>
-  </div>
-
-  <div id="crosshair">
-    <i class="t up"></i><i class="t dn"></i><i class="t lf"></i><i class="t rt"></i><i class="dot"></i>
-    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
-  </div>
-
-  <div id="vignette"></div>
-  <div id="lowhp"></div>
-  <div id="dirs"></div>
-  <div id="popups"></div>
-  <div id="banner"><div id="bannerBig"></div><div id="bannerSmall"></div></div>
-</div>
-
-<!-- ===================== TOUCH CONTROLS ===================== -->
-<div id="touch">
-  <div id="lookZone"></div>
-  <div id="stickZone">
-    <div id="stickBase"><div id="stickKnob"></div></div>
-  </div>
-  <div id="reloadBtn" class="tbtn" aria-label="Reload">
-    <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.500-5.800M20 4v4.500h-4.500"/></svg>
-  </div>
-  <div id="fireBtn" class="tbtn" aria-label="Fire">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 1.500v4M12 18.500v4M1.500 12h4M18.500 12h4"/></svg>
-  </div>
-</div>
-
-<!-- ===================== MENUS ===================== -->
-<div id="menuStart" class="menu">
-  <div class="card">
-    <div class="eyebrow">NEON ARENA SURVIVAL</div>
-    <h1>WAVE<span>FPS</span></h1>
-    <div class="tag">wave-fps</div>
-    <p class="lead">Hold the arena. Waves of machines pour out of the gates — shoot them down before they reach you.</p>
-    <button id="playBtn" class="btn primary">PLAY</button>
-    <div class="best" id="bestLine"></div>
-    <div class="help touchHelp">
-      <div><b>LEFT THUMB</b> move</div>
-      <div><b>DRAG RIGHT SIDE</b> aim</div>
-      <div><b>FIRE</b> hold to shoot (drag to aim while firing)</div>
+    <div id="banner" class="hidden">
+      <div id="bannerTitle"></div>
+      <div id="bannerSub"></div>
     </div>
-    <div class="help deskHelp">
-      <div><b>WASD</b> move</div><div><b>MOUSE</b> aim</div><div><b>CLICK</b> fire</div><div><b>R</b> reload</div><div><b>SHIFT</b> sprint</div><div><b>ESC</b> pause</div>
+
+    <div id="crosshair">
+      <div class="chLine chT"></div><div class="chLine chB"></div>
+      <div class="chLine chL"></div><div class="chLine chR"></div>
+      <div id="chDot"></div>
+    </div>
+    <div id="hitmarker" class="hidden"><i></i><i></i><i></i><i></i></div>
+
+    <div id="healthWrap">
+      <div id="healthBar"><div id="healthFill"></div></div>
+      <div id="healthText">100</div>
+    </div>
+
+    <div id="ammoBox">
+      <div id="reloadMsg" class="hidden">RELOADING</div>
+      <div id="ammoLine"><span id="ammoNow">30</span><span id="ammoSep">/</span><span id="ammoMag">30</span></div>
+    </div>
+
+    <div id="controls">
+      <button id="reloadBtn" aria-label="Reload">R</button>
+      <button id="fireBtn" aria-label="Fire"><div id="fireIcon"></div></button>
+    </div>
+
+    <div id="joyBase" class="hidden"><div id="joyKnob"></div></div>
+    <div id="vignette"></div>
+  </div>
+
+  <!-- ============ MENU ============ -->
+  <div id="menu" class="screen">
+    <div class="panel">
+      <div id="titleTag">NEON ARENA</div>
+      <h1 id="title">WAVE<span>FPS</span></h1>
+      <div id="subtitle">wave-fps</div>
+      <div id="menuBest" class="hidden">BEST&nbsp;<span id="menuBestVal">0</span></div>
+      <button id="startBtn" class="bigBtn">START</button>
+      <div id="controlsInfo">
+        <div class="ciRow"><b>MOVE</b><span>left thumb · WASD</span></div>
+        <div class="ciRow"><b>AIM</b><span>right thumb · mouse</span></div>
+        <div class="ciRow"><b>FIRE</b><span>fire button · click</span></div>
+        <div class="ciRow"><b>RELOAD</b><span>R button · R key</span></div>
+      </div>
     </div>
   </div>
-</div>
 
-<div id="menuPause" class="menu hidden">
-  <div class="card pause">
-    <h2>PAUSED</h2>
-    <button id="resumeBtn" class="btn primary">RESUME</button>
-    <div class="settings">
-      <label class="row"><span>Look sensitivity</span><input id="sensSlider" type="range" min="0.4" max="2.4" step="0.05" value="1"><b id="sensVal">1.0x</b></label>
-      <label class="row toggle"><span>Auto-fire on target</span><input id="autoFire" type="checkbox"><i></i></label>
-      <label class="row toggle"><span>Sound</span><input id="soundOn" type="checkbox" checked><i></i></label>
-      <label class="row toggle"><span>Vibration</span><input id="vibeOn" type="checkbox" checked><i></i></label>
+  <!-- ============ GAME OVER ============ -->
+  <div id="gameover" class="screen hidden">
+    <div class="panel">
+      <div id="goTag">SIGNAL LOST</div>
+      <h1 id="goTitle">GAME OVER</h1>
+      <div id="goStats">
+        <div class="stat"><span class="statLabel">SCORE</span><span class="statVal" id="goScore">0</span></div>
+        <div class="stat"><span class="statLabel">WAVE</span><span class="statVal" id="goWave">1</span></div>
+        <div class="stat"><span class="statLabel">BEST</span><span class="statVal" id="goBest">0</span></div>
+      </div>
+      <div id="newBest" class="hidden">★ NEW BEST ★</div>
+      <button id="retryBtn" class="bigBtn">RETRY</button>
     </div>
-    <div class="btnrow">
-      <button id="fsBtn" class="btn">FULLSCREEN</button>
-      <button id="quitBtn" class="btn danger">QUIT RUN</button>
+  </div>
+
+  <!-- ============ PAUSE ============ -->
+  <div id="pauseScreen" class="screen hidden">
+    <div class="panel smallPanel">
+      <h1 class="pauseTitle">PAUSED</h1>
+      <div class="hint">tap anywhere to resume</div>
     </div>
   </div>
 </div>
 
-<div id="menuOver" class="menu hidden">
-  <div class="card">
-    <div class="eyebrow red">SYSTEM FAILURE</div>
-    <h2>YOU WERE OVERRUN</h2>
-    <div class="stats">
-      <div><span id="oWave">0</span><small>WAVE REACHED</small></div>
-      <div><span id="oScore">0</span><small>SCORE</small></div>
-      <div><span id="oKills">0</span><small>KILLS</small></div>
-      <div><span id="oAcc">0%</span><small>ACCURACY</small></div>
-    </div>
-    <div class="best" id="overBest"></div>
-    <button id="againBtn" class="btn primary">PLAY AGAIN</button>
-  </div>
-</div>
-
-<div id="rotate">
-  <svg viewBox="0 0 24 24"><rect x="6" y="2.500" width="12" height="19" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.600"/><path d="M21 9.500a5 5 0 0 1 0 5M3 14.500a5 5 0 0 1 0-5" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg>
-  <p>Rotate your phone sideways to play</p>
-</div>
-
-<div id="loading"><div class="spinner"></div><p>LOADING ARENA…</p></div>
-
-<script type="module" src="js/main.js"></script>
+<script type="module" src="game.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
 </body>
 </html>

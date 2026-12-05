@@ -1,6 +1,15 @@
 // Network-first service worker: always try the network, fall back to cache offline.
-const CACHE = 'wave-fps-qwen4b-v1';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'wave-fps-qwen27b-v1';
+const ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './game.js',
+  './three.module.js',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -21,10 +30,12 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
         return res;
       })
-      .catch(() => caches.match(e.request).then((m) => m || caches.match('./')))
+      .catch(() => caches.match(e.request).then((m) => m || caches.match('./index.html')))
   );
 });
