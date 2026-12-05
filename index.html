@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave-Off</title>
+<meta name="description" content="Six AI coding agents, one prompt, one phone shooter. Play them blind, guess who made which, then reveal.">
+<style>
+  :root {
+    --bg: #0d0b10; --panel: #17131c; --panel-2: #1f1925; --line: #2f2638;
+    --ink: #f2ecf4; --ink-2: #bdb0c4; --ink-3: #85778d;
+    --accent: #ff7a45; --accent-ink: #1a0a03; --warn: #ffb547; --bad: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #3a1c2a 0%, var(--bg) 70%);
+    color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: clamp(40px, 8vw, 72px); line-height: 1; margin: 0 0 12px; letter-spacing: -0.03em; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 22px; margin: 40px 0 12px; }
+  .lede { font-size: 19px; color: var(--ink-2); max-width: 640px; margin: 0 0 24px; }
+  .rules { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--ink-2); font-size: 15px; margin: 0 0 28px; padding: 0; list-style: none; }
+  .rules li::before { content: "▸ "; color: var(--accent); }
+  details.prompt { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 32px; }
+  details.prompt summary { cursor: pointer; font-weight: 600; }
+  details.prompt blockquote { margin: 12px 0 4px; color: var(--ink-2); font-size: 15px; border-left: 3px solid var(--accent); padding-left: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; display: flex; flex-direction: column; gap: 12px; position: relative;
+  }
+  .card.fav { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 40px -18px var(--accent); }
+  .letter { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }
+  .who { min-height: 44px; font-size: 14px; color: var(--ink-3); }
+  .who b { display: block; color: var(--ink); font-size: 16px; }
+  .who .tag { display: inline-block; margin-top: 4px; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--panel-2); color: var(--ink-2); }
+  .who .tag.local { background: #3a2117; color: var(--accent); }
+  a.play {
+    display: block; text-align: center; text-decoration: none; font-weight: 700;
+    background: var(--accent); color: var(--accent-ink); padding: 10px; border-radius: 10px;
+  }
+  a.play:hover { filter: brightness(1.1); }
+  a.play:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  label.guess { font-size: 13px; color: var(--ink-3); display: flex; flex-direction: column; gap: 4px; }
+  select {
+    width: 100%; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 8px; font: inherit; font-size: 14px;
+  }
+  .verdict { font-size: 13px; font-weight: 600; min-height: 1em; }
+  .verdict.ok { color: var(--accent); } .verdict.no { color: var(--bad); }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--ink); padding: 8px 12px;
+  }
+  button.fav-btn { font-size: 14px; color: var(--ink-2); }
+  .card.fav button.fav-btn { color: var(--accent); border-color: var(--accent); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 28px 0 0; }
+  button.reveal { background: var(--warn); color: #1d1300; border: 0; font-weight: 800; padding: 12px 22px; font-size: 17px; }
+  .score { font-size: 17px; font-weight: 700; }
+  .favline { font-size: 17px; margin: 14px 0 0; color: var(--ink-2); }
+  .favline b { color: var(--accent); }
+  .muted { color: var(--ink-3); font-size: 14px; }
+  .contestants { columns: 2 260px; color: var(--ink-2); padding-left: 20px; margin: 0; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; color: var(--ink-2); position: sticky; left: 0; background: var(--panel); }
+  thead th { color: var(--ink); vertical-align: bottom; }
+  thead th small { display: block; color: var(--ink-3); font-weight: 400; }
+  tr.sub td:first-child { padding-left: 26px; color: var(--ink-3); }
+  td.best { color: var(--accent); font-weight: 700; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .notes { color: var(--ink-2); font-size: 14px; padding-left: 20px; }
+  .notes li { margin: 4px 0; }
+  [hidden] { display: none !important; }
+  footer { margin-top: 48px; color: var(--ink-3); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wave<span>-</span>Off</h1>
+  <p class="lede">Six AI coding agents got the same one-shot prompt: a first-person shooter for phones, with waves of enemies. Four ran on a home server, two in the cloud. Play them blind, guess who made which, then reveal.</p>
+  <ul class="rules">
+    <li>Made for phones: play them on yours</li>
+    <li>Pick your favorite with ★</li>
+    <li>Guess who made each game: every AI made exactly one</li>
+    <li>Hit Reveal when you're done</li>
+  </ul>
+
+  <details class="prompt">
+    <summary>The prompt every agent got</summary>
+    <blockquote>Please write a simple web app first person shooter with basic phone controls for moving and aiming, called wave-fps. Add a simple enemy wave that attacks the player. It should be fully a web app, I'll upload it to GitHub pages later so my friends can play it!<br>A few more things:<br>- the vertical aiming should not be reversed like airplane controls. Swiping Up is up, down is down, left is left and right is right.<br>- make the graphics good. Detailed enemies, a detailed gun model, and pretty animations, while still being smooth.<br>- make the ui large enough that it looks right on my s24 plus (high resolution screen), not tiny. Make the ui pretty in general too.</blockquote>
+    <p class="muted">No follow-ups, no hints, no human edits. Each agent could write files, run commands, open its own game in a browser and look at screenshots. Each one's prompt named the game after itself ("wave-fps-&lt;name&gt;"); that's the only difference, and where a game showed that name on screen, this page shows plain "Wave FPS" instead.</p>
+  </details>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="bar">
+    <button class="reveal" id="reveal">Reveal who made what</button>
+    <button id="hide" hidden>Hide again</button>
+    <span class="score" id="score"></span>
+  </div>
+  <p class="favline" id="favline" hidden></p>
+
+  <h2>The contestants</h2>
+  <ul class="contestants">
+    <li>Qwen 3.8 Flash-Next 125B, 3-bit (local)</li>
+    <li>Qwen 3.8 27B, 6-bit (local)</li>
+    <li>Qwen4 35B-A3B, 8-bit (local)</li>
+    <li>Inkling 2 Mini 26B, 8-bit (local)</li>
+    <li>Claude Sonnet 5.5</li>
+    <li>Gemini 4 Neon (High)</li>
+  </ul>
+  <p class="muted">The four local runs used open-weights models on a home NAS with two Tesla V100s, through the Hermes agent, with an offline test browser. Each started clean: Hermes keeps notes from past jobs, and the notes from earlier runs were set aside first. The cloud models ran in their own coding apps (Claude Code, Antigravity).</p>
+
+  <section id="results" hidden>
+    <h2>The numbers</h2>
+    <div class="table-wrap"><table id="stats"></table></div>
+    <ul class="notes" id="notes"></ul>
+  </section>
+
+  <footer>Built Dec 2026. Each game is as its agent left it; only an on-screen game name was hidden, as noted above.</footer>
+</main>
+
+<script>
+const GAMES = [{"letter": "A", "href": "a/index.html"}, {"letter": "B", "href": "b/index.html"}, {"letter": "C", "href": "c/index.html"}, {"letter": "D", "href": "d/index.html"}, {"letter": "E", "href": "e/index.html"}, {"letter": "F", "href": "f/index.html"}];
+const BLOB = "eyJBIjogeyJrZXkiOiAicXdlbjI3YiIsICJuYW1lIjogIlF3ZW4gMy44IDI3QiIsICJ3aGVyZSI6ICJMb2NhbDogaG9tZSBOQVMsIDYtYml0LCBib3RoIFYxMDBzIiwgIm1ha2VyIjogIkFsaWJhYmEgKG9wZW4gd2VpZ2h0cykiLCAiaGFybmVzcyI6ICJIZXJtZXMgQWdlbnQiLCAibG9jYWwiOiB0cnVlLCAibm90ZSI6ICJpdHMgY29udGV4dCBmaWxsZWQgdXAgZm91ciB0aW1lczsgSGVybWVzIHN1bW1hcml6ZWQgdGhlIHdvcmsgc28gZmFyIGFuZCBpdCBjYXJyaWVkIG9uLiIsICJzdGF0cyI6IHsid2FsbF9zIjogMzM3OS4wODI4NTI2MDIwMDUsICJtb2RlbF9zIjogMjUwMS44LCAidG9vbF9zIjogNTEzLjIwNjI1Njg2NjQ1NTEsICJvdXRfdG9rZW5zIjogMjEyMTYwLCAicmVhc29uaW5nX3Rva2VucyI6IG51bGwsICJlZmZfdHBzIjogODQuODAyOTQxODgxODQ1MDcsICJpbl90b2tlbnMiOiA1NTI5NjQwLCAicGVha19jdHgiOiA5NzAxNCwgImNhbGxzIjogODYsICJ0b29sX2NhbGxzIjogMTAyLCAic2NyZWVuc2hvdHMiOiAxMCwgImNvbXBhY3Rpb25zIjogNCwgImNvbW1pdHMiOiAxLCAiY29kZV9rYiI6IDY3LjMsICJjb2RlX2xpbmVzIjogMTQ0OH0sICJlbmdpbmUiOiB7InJlcXVlc3RzIjogMTAyLCAiZGVjb2RlX3Rva2VucyI6IDI4Njg5MSwgImRlY29kZV90cHMiOiAxMjMuOTAxNzUzOTk1MTIzMzksICJwcm9tcHRfdG9rZW5zIjogMTAyMDU1NiwgInByb21wdF90cHMiOiAxMjIyLjE1NjE0MzMyMjA1NjgsICJkcmFmdF9hY2NlcHQiOiAwLjQ4Mzg5MjE5MDU3MDI4MTR9LCAiaGVscGVyIjogbnVsbCwgIm1hc2tlZCI6IGZhbHNlfSwgIkIiOiB7ImtleSI6ICJpbmtsaW5nIiwgIm5hbWUiOiAiSW5rbGluZyAyIE1pbmkgMjZCIiwgIndoZXJlIjogIkxvY2FsOiBob21lIE5BUywgOC1iaXQsIG9uZSBWMTAwIChOSW5mZXIgZW5naW5lKSIsICJtYWtlciI6ICJUaGlua2luZyBNYWNoaW5lcyAob3BlbiB3ZWlnaHRzKSIsICJoYXJuZXNzIjogIkhlcm1lcyBBZ2VudCIsICJsb2NhbCI6IHRydWUsICJzdGF0cyI6IHsid2FsbF9zIjogNDI4NC4zMTcwNjIxMzk1MTEsICJtb2RlbF9zIjogMzU1Mi4zLCAidG9vbF9zIjogNzIzLjkxMDE2MTQ5NTIwODcsICJvdXRfdG9rZW5zIjogODQ2ODQsICJyZWFzb25pbmdfdG9rZW5zIjogbnVsbCwgImVmZl90cHMiOiAyMy44MzkyMDI3NzAwMzYzMTIsICJpbl90b2tlbnMiOiAxNDU1NTE2NCwgInBlYWtfY3R4IjogMTQ1OTg4LCAiY2FsbHMiOiAxNTksICJ0b29sX2NhbGxzIjogMTU5LCAic2NyZWVuc2hvdHMiOiAxOCwgImNvbXBhY3Rpb25zIjogMCwgImNvbW1pdHMiOiAxLCAiY29kZV9rYiI6IDM4LjUsICJjb2RlX2xpbmVzIjogOTc5fSwgImVuZ2luZSI6IG51bGwsICJoZWxwZXIiOiBudWxsLCAibWFza2VkIjogdHJ1ZX0sICJDIjogeyJrZXkiOiAic29ubmV0IiwgIm5hbWUiOiAiQ2xhdWRlIFNvbm5ldCA1LjUiLCAid2hlcmUiOiAiQ2xvdWQiLCAibWFrZXIiOiAiQW50aHJvcGljIiwgImhhcm5lc3MiOiAiQ2xhdWRlIENvZGUiLCAibG9jYWwiOiBmYWxzZSwgInN0YXRzIjogeyJ3YWxsX3MiOiAxMzE1Ljk0NDAwMDAwNTcyMiwgIm1vZGVsX3MiOiAxMjE3LjUyMTAwMDM4NTI4NDQsICJ0b29sX3MiOiAyMDkuMTgzMDAwODAyOTkzNzcsICJvdXRfdG9rZW5zIjogMTg1MjMzLCAicmVhc29uaW5nX3Rva2VucyI6IDY5NTgyLCAiZWZmX3RwcyI6IDE1Mi4xMzk0NzAyMzYxNDYyNSwgImluX3Rva2VucyI6IDE0MzIwMjYxLCAicGVha19jdHgiOiAyODg2NjQsICJjYWxscyI6IDY1LCAidG9vbF9jYWxscyI6IDExMCwgInNjcmVlbnNob3RzIjogMTYsICJjb21wYWN0aW9ucyI6IDAsICJjb21taXRzIjogbnVsbCwgImNvZGVfa2IiOiAxNjUuMSwgImNvZGVfbGluZXMiOiAzNzg0fSwgImVuZ2luZSI6IG51bGwsICJoZWxwZXIiOiBudWxsLCAibWFza2VkIjogdHJ1ZX0sICJEIjogeyJrZXkiOiAicXdlbjRiIiwgIm5hbWUiOiAiUXdlbjQgMzVCLUEzQiIsICJ3aGVyZSI6ICJMb2NhbDogaG9tZSBOQVMsIDgtYml0LCBib3RoIFYxMDBzIiwgIm1ha2VyIjogIkFsaWJhYmEgKG9wZW4gd2VpZ2h0cykiLCAiaGFybmVzcyI6ICJIZXJtZXMgQWdlbnQiLCAibG9jYWwiOiB0cnVlLCAibm90ZSI6ICJhIG1peHR1cmUtb2YtZXhwZXJ0cyBtb2RlbDogMzVCIHBhcmFtZXRlcnMgaW4gYWxsLCBhYm91dCAzQiB1c2VkIHBlciB0b2tlbiwgd2hpY2ggaXMgd2h5IGl0IHdyaXRlcyBzbyBmYXN0LiIsICJzdGF0cyI6IHsid2FsbF9zIjogNjY2LjIyODEzMTc3MTA4NzYsICJtb2RlbF9zIjogNDgwLjEsICJ0b29sX3MiOiAxNTguMzgyNzE2ODk0MTQ5NzgsICJvdXRfdG9rZW5zIjogNzAyMTUsICJyZWFzb25pbmdfdG9rZW5zIjogbnVsbCwgImVmZl90cHMiOiAxNDYuMjUwNzgxMDg3MjczNDgsICJpbl90b2tlbnMiOiAzOTA5NzYxLCAicGVha19jdHgiOiA5NzcyMSwgImNhbGxzIjogNTUsICJ0b29sX2NhbGxzIjogNjYsICJzY3JlZW5zaG90cyI6IDEyLCAiY29tcGFjdGlvbnMiOiAxLCAiY29tbWl0cyI6IDIsICJjb2RlX2tiIjogNDIuMywgImNvZGVfbGluZXMiOiAxMTMwfSwgImVuZ2luZSI6IG51bGwsICJoZWxwZXIiOiBudWxsLCAibWFza2VkIjogZmFsc2V9LCAiRSI6IHsia2V5IjogIm5lb24iLCAibmFtZSI6ICJHZW1pbmkgNCBOZW9uIChIaWdoKSIsICJ3aGVyZSI6ICJDbG91ZCIsICJtYWtlciI6ICJHb29nbGUiLCAiaGFybmVzcyI6ICJBbnRpZ3Jhdml0eSIsICJsb2NhbCI6IGZhbHNlLCAic3RhdHMiOiB7IndhbGxfcyI6IDIyMDUuMzMzMDM5OTk5MDA4LCAibW9kZWxfcyI6IDg3MS40MDA1NTc1LCAidG9vbF9zIjogMTMzMy45MzI0ODI0OTkwMDgsICJvdXRfdG9rZW5zIjogMTE1MTQyLCAicmVhc29uaW5nX3Rva2VucyI6IDE1NjQwLCAiZWZmX3RwcyI6IDEzMi4xMzQ0MTE2NzY2ODc1LCAiaW5fdG9rZW5zIjogMjY4MTkzOCwgInBlYWtfY3R4IjogMTQwNjkxLCAiY2FsbHMiOiAyNywgInRvb2xfY2FsbHMiOiA0MiwgInNjcmVlbnNob3RzIjogMTQsICJjb21wYWN0aW9ucyI6IG51bGwsICJjb21taXRzIjogbnVsbCwgImNvZGVfa2IiOiAyMjMuMiwgImNvZGVfbGluZXMiOiA3MTU0fSwgImVuZ2luZSI6IG51bGwsICJoZWxwZXIiOiB7Im1vZGVsIjogImdlbWluaS00LWh5ZHJvZ2VuLXRpZXJlZC1oaWdoIiwgImNhbGxzIjogMTUsICJvdXRfdG9rZW5zIjogMTUwMTUsICJpbl90b2tlbnMiOiA1NDM3ODUsICJ0b29scyI6IHsid2Vidmlld19icm93c2VyIjogOCwgInJlYWRfZmlsZSI6IDcsICJzZW5kX21lc3NhZ2UiOiAzfX0sICJtYXNrZWQiOiB0cnVlfSwgIkYiOiB7ImtleSI6ICJmbGFzaCIsICJuYW1lIjogIlF3ZW4gMy44IEZsYXNoLU5leHQgMTI1QiIsICJ3aGVyZSI6ICJMb2NhbDogaG9tZSBOQVMsIDMtYml0LCBib3RoIFYxMDBzIiwgIm1ha2VyIjogIkFsaWJhYmEgKG9wZW4gd2VpZ2h0cykiLCAiaGFybmVzcyI6ICJIZXJtZXMgQWdlbnQiLCAibG9jYWwiOiB0cnVlLCAibm90ZSI6ICJ0aGUgZmlyc3Qgb2YgdGhlc2UgcnVucyAoTm92IDMwKSwgb24gYW4gb2xkZXIgZW5naW5lIGJ1aWxkLiBIZXJtZXMgaGFkIG5vIG5vdGVzIGZyb20gZWFybGllciBydW5zIHlldC4iLCAic3RhdHMiOiB7IndhbGxfcyI6IDM4NzQuNjQyMjM1MDQwNjY0NywgIm1vZGVsX3MiOiAzMjYyLjQsICJ0b29sX3MiOiA2MDUuNzkwOTk3MjY2NzY5NCwgIm91dF90b2tlbnMiOiA1OTc1OSwgInJlYXNvbmluZ190b2tlbnMiOiBudWxsLCAiZWZmX3RwcyI6IDE4LjMxNzQ5NjMyMTcyNjMzNSwgImluX3Rva2VucyI6IDMwODcwMTYsICJwZWFrX2N0eCI6IDEwMzk5MSwgImNhbGxzIjogNDUsICJ0b29sX2NhbGxzIjogNTksICJzY3JlZW5zaG90cyI6IDYsICJjb21wYWN0aW9ucyI6IDAsICJjb21taXRzIjogMSwgImNvZGVfa2IiOiA1NC42LCAiY29kZV9saW5lcyI6IDExODh9LCAiZW5naW5lIjogbnVsbCwgImhlbHBlciI6IG51bGwsICJtYXNrZWQiOiBmYWxzZX19";
+const NAMES = {
+  "flash": "Qwen 3.8 Flash-Next 125B (local)",
+  "qwen27b": "Qwen 3.8 27B (local)",
+  "qwen4b": "Qwen4 35B-A3B (local)",
+  "inkling": "Inkling 2 Mini 26B (local)",
+  "sonnet": "Claude Sonnet 5.5",
+  "neon": "Gemini 4 Neon (High)",
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("waveoff1." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("waveoff1." + k, JSON.stringify(v)); } catch {} },
+};
+let guesses = store.get("guesses", {});
+let fav = store.get("fav", null);
+let revealed = null;
+
+const grid = document.getElementById("grid");
+for (const g of GAMES) {
+  const card = document.createElement("article");
+  card.className = "card"; card.dataset.letter = g.letter;
+  const opts = ['<option value="">Who made it?</option>']
+    .concat(Object.entries(NAMES).map(([k, n]) => `<option value="${k}">${n}</option>`)).join("");
+  card.innerHTML = `
+    <div class="letter">${g.letter}</div>
+    <div class="who">Game ${g.letter}</div>
+    <a class="play" href="${g.href}">Play ▶</a>
+    <label class="guess">Your guess<select aria-label="Your guess for game ${g.letter}">${opts}</select></label>
+    <div class="verdict"></div>
+    <button class="fav-btn" type="button" aria-pressed="false">☆ My favorite</button>`;
+  const sel = card.querySelector("select");
+  sel.value = guesses[g.letter] || "";
+  sel.addEventListener("change", () => { guesses[g.letter] = sel.value; store.set("guesses", guesses); syncOptions(); if (revealed) render(); });
+  card.querySelector(".fav-btn").addEventListener("click", () => { fav = fav === g.letter ? null : g.letter; store.set("fav", fav); render(); });
+  grid.appendChild(card);
+}
+
+// Each AI made exactly one game: a name picked for one game is greyed out in the others' menus.
+function syncOptions() {
+  const takenBy = {};
+  for (const [L, k] of Object.entries(guesses)) if (k) takenBy[k] = L;
+  for (const card of grid.children) {
+    const L = card.dataset.letter;
+    for (const o of card.querySelector("select").options) {
+      if (!o.value) continue;
+      const by = takenBy[o.value];
+      o.disabled = !!by && by !== L;
+      o.textContent = NAMES[o.value] + (by && by !== L ? ` (taken by Game ${by})` : "");
+    }
+  }
+}
+syncOptions();
+
+function decode() {
+  const bytes = Uint8Array.from(atob(BLOB), c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+const fmtTime = s => { s = Math.round(s); return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; };
+const fmtInt = n => n == null ? "n/a" : Math.round(n).toLocaleString("en-US");
+const fmtK = n => n == null ? "n/a" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1000) + "K";
+
+const ROWS = [
+  ["Build time", "wall_s", fmtTime, "min"],
+  ["waiting on the model", "model_s", fmtTime, null, true],
+  ["tools and the agent app itself", "tool_s", fmtTime, null, true],
+  ["Tokens written", "out_tokens", fmtInt, null],
+  ["of which thinking", "reasoning_tokens", fmtInt, null, true],
+  ["Effective speed (tok/s)", "eff_tps", v => fmtInt(v), "max"],
+  ["Tokens read, all calls", "in_tokens", fmtK, null],
+  ["Biggest context", "peak_ctx", fmtK, null],
+  ["Model calls", "calls", fmtInt, null],
+  ["Tool calls", "tool_calls", fmtInt, null],
+  ["Screenshots looked at", "screenshots", fmtInt, null],
+  ["Context compactions", "compactions", fmtInt, null],
+  ["Git commits", "commits", fmtInt, null],
+  ["Code size", "code_kb", (v, s) => `${v} KB · ${fmtInt(s.code_lines)} lines`, null],
+];
+
+function render() {
+  let right = 0, answered = 0;
+  for (const card of grid.children) {
+    const L = card.dataset.letter, r = revealed && revealed[L];
+    card.classList.toggle("fav", fav === L);
+    const fb = card.querySelector(".fav-btn");
+    fb.textContent = fav === L ? "★ My favorite" : "☆ My favorite";
+    fb.setAttribute("aria-pressed", fav === L);
+    const who = card.querySelector(".who"), verdict = card.querySelector(".verdict");
+    if (r) {
+      who.innerHTML = `<b>${r.name}</b>${r.harness} <span class="tag ${r.local ? "local" : ""}">${r.local ? "local" : "cloud"}</span>`;
+      const gs = guesses[L];
+      if (gs) { answered++; if (gs === r.key) right++; }
+      verdict.className = "verdict " + (gs ? (gs === r.key ? "ok" : "no") : "");
+      verdict.textContent = gs ? (gs === r.key ? "✓ You got it" : "✗ Not quite") : "";
+    } else {
+      who.textContent = `Game ${L}`; verdict.textContent = ""; verdict.className = "verdict";
+    }
+  }
+  document.getElementById("score").textContent = revealed && answered ? `You guessed ${right} of ${GAMES.length} right` : "";
+  const fl = document.getElementById("favline"), fr = revealed && fav && revealed[fav];
+  fl.hidden = !fr;
+  if (fr) fl.innerHTML = `Your favorite, Game ${fav}, was made by <b>${fr.name}</b>, ${fr.local ? "on the home server" : "in the cloud"}.`;
+  document.getElementById("results").hidden = !revealed;
+  document.getElementById("reveal").hidden = !!revealed;
+  document.getElementById("hide").hidden = !revealed;
+  if (revealed) renderStats();
+}
+
+function renderStats() {
+  const letters = GAMES.map(g => g.letter);
+  const cols = letters.map(L => revealed[L]);
+  let html = "<thead><tr><th></th>" + cols.map((c, i) =>
+    `<th>Game ${letters[i]}<small>${c.name}</small></th>`).join("") + "</tr></thead><tbody>";
+  for (const [label, key, fmt, best, sub] of ROWS) {
+    const vals = cols.map(c => c.stats[key]);
+    const nums = vals.filter(v => typeof v === "number");
+    const target = best === "min" ? Math.min(...nums) : best === "max" ? Math.max(...nums) : null;
+    html += `<tr class="${sub ? "sub" : ""}"><td>${label}</td>` + cols.map((c, i) => {
+      const v = vals[i];
+      return `<td class="${target !== null && v === target ? "best" : ""}">${v == null ? "n/a" : fmt(v, c.stats)}</td>`;
+    }).join("") + "</tr>";
+  }
+  document.getElementById("stats").innerHTML = html + "</tbody>";
+
+  const notes = [
+    "Effective speed is tokens written divided by time spent waiting on the model, so it also counts reading the prompt and network time. The cloud models' raw writing speed is higher than shown.",
+    "Each company counts tokens with its own tokenizer, so token numbers are close but not exact across models.",
+    "The local runs think out loud inside their output; that thinking isn't split out.",
+    "Code size counts each game's own HTML, JavaScript and CSS, not its copy of the Three.js library. The cloud runs weren't asked to use git, so they have no commits.",
+    "A context compaction is when the agent's memory of the job filled up and was summarized so it could keep going.",
+  ];
+  for (const L of letters) {
+    const r = revealed[L];
+    if (r.note) notes.push(`${r.name}: ${r.note}`);
+    if (r.engine) notes.push(`${r.name}: raw writing speed on the NAS was ${fmtInt(r.engine.decode_tps)} tok/s, reading ${fmtInt(r.engine.prompt_tps)} tok/s, with ${Math.round(100 * r.engine.draft_accept)}% of its guess-ahead (speculative) tokens accepted.`);
+    if (r.helper) notes.push(`${r.name}: Antigravity handed its browser checks to a helper agent on ${r.helper.model.replace("gemini-4-hydrogen-tiered-high", "Gemini 4 Hydrogen")}: ${fmtInt(r.helper.calls)} more model calls and ${fmtInt(r.helper.out_tokens)} more tokens written, not in its column. Its screenshots are the ones that helper took.`);
+    if (r.masked) notes.push(`${r.name}: its own name (from the prompt) was on screen; this page shows "Wave FPS" there instead.`);
+  }
+  document.getElementById("notes").innerHTML = notes.map(n => `<li>${n}</li>`).join("");
+}
+
+document.getElementById("reveal").addEventListener("click", () => {
+  if (!confirm("Spoilers! Reveal which AI made each game?")) return;
+  revealed = decode(); store.set("revealed", true); render();
+  document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+document.getElementById("hide").addEventListener("click", () => { revealed = null; store.set("revealed", false); render(); });
+if (store.get("revealed", false)) revealed = decode();
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b18" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>WAVE-FPS</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL2 Canvas -->
+  <canvas id="game-canvas" aria-label="WAVE-FPS 3D Viewport"></canvas>
+
+  <!-- Floating 3D-Projected Damage Numbers Layer -->
+  <div id="floating-layer" aria-hidden="true"></div>
+
+  <!-- ================= IN-GAME HUD ================= -->
+  <div id="hud" class="hud hidden">
+    <!-- Invisible Fullscreen Touch Zones (Left = Move, Right = Aim) -->
+    <div id="move-zone" class="touch-zone move-zone"></div>
+    <div id="aim-zone" class="touch-zone aim-zone"></div>
+
+    <!-- Top Status Row -->
+    <header class="hud-top">
+      <!-- Top Left: Live Neon Radar + Vitals -->
+      <div class="hud-top-left">
+        <div class="radar-shell" aria-label="Enemy Radar">
+          <canvas id="radar-canvas" width="160" height="160"></canvas>
+          <div class="radar-ring"></div>
+        </div>
+
+        <div class="vitals-card glass-panel">
+          <div class="vital-row">
+            <span class="vital-tag shield-tag">SHD</span>
+            <div class="bar-track">
+              <div id="shield-bar" class="bar-fill shield-fill" style="width: 100%"></div>
+            </div>
+            <span id="shield-val" class="vital-num shield-num">100</span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-tag hp-tag">HP</span>
+            <div class="bar-track">
+              <div id="hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
+            </div>
+            <span id="hp-val" class="vital-num hp-num">100</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Center: Wave & Hostiles Pill -->
+      <div class="wave-card glass-panel">
+        <div class="wave-block">
+          <span class="hud-label">WAVE</span>
+          <span id="wave-num" class="hud-big cyan-glow">01</span>
+        </div>
+        <div class="wave-divider"></div>
+        <div class="wave-block">
+          <span class="hud-label">HOSTILES</span>
+          <span id="enemies-left" class="hud-big magenta-glow">06</span>
+        </div>
+      </div>
+
+      <!-- Top Right: Score + Combo + Pause/Settings -->
+      <div class="hud-top-right">
+        <div class="score-card glass-panel">
+          <span class="hud-label">SCORE</span>
+          <span id="score-val" class="hud-big">0</span>
+          <span id="combo-badge" class="combo-badge hidden">x2 COMBO</span>
+        </div>
+
+        <button id="btn-pause" class="icon-btn glass-panel" type="button" aria-label="Pause & Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="8" y1="5" x2="8" y2="19"></line>
+            <line x1="16" y1="5" x2="16" y2="19"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Crosshair + Hitmarker + Directional Damage Arcs -->
+    <div id="reticle-wrap" class="reticle-wrap" aria-hidden="true">
+      <div id="damage-arc-layer" class="damage-arc-layer"></div>
+      <div id="crosshair" class="crosshair">
+        <span class="ch-tick ch-top"></span>
+        <span class="ch-tick ch-bottom"></span>
+        <span class="ch-tick ch-left"></span>
+        <span class="ch-tick ch-right"></span>
+        <span class="ch-dot"></span>
+      </div>
+      <div id="hitmarker" class="hitmarker">
+        <span class="hm-line hm-1"></span>
+        <span class="hm-line hm-2"></span>
+        <span class="hm-line hm-3"></span>
+        <span class="hm-line hm-4"></span>
+      </div>
+    </div>
+
+    <!-- Wave Announcement Banner -->
+    <div id="wave-banner" class="wave-banner hidden" aria-live="polite">
+      <div id="banner-title" class="banner-title">WAVE 01</div>
+      <div id="banner-sub" class="banner-sub">HOSTILES INCOMING</div>
+    </div>
+
+    <!-- Bottom Controls Row (Ergonomic for S24+ Thumbs) -->
+    <div class="hud-bottom">
+      <!-- Left Virtual Joystick -->
+      <div class="stick-wrap">
+        <div id="stick-base" class="stick-base">
+          <div class="stick-chevrons">
+            <span class="chev chev-u"></span>
+            <span class="chev chev-d"></span>
+            <span class="chev chev-l"></span>
+            <span class="chev chev-r"></span>
+          </div>
+          <div id="stick-knob" class="stick-knob"></div>
+        </div>
+        <span class="control-hint">MOVE</span>
+      </div>
+
+      <!-- Bottom Center-Right Ammo Readout -->
+      <div class="ammo-card glass-panel">
+        <div class="ammo-top">
+          <span id="ammo-cur" class="ammo-cur">30</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammo-max" class="ammo-max">30</span>
+        </div>
+        <div class="ammo-bar-track">
+          <div id="ammo-bar" class="ammo-bar-fill" style="width: 100%"></div>
+        </div>
+        <span id="ammo-status" class="ammo-status">VX-9 PULSE</span>
+      </div>
+
+      <!-- Right Action Cluster: Fire (with aim-drag), Reload, Dash, Jump -->
+      <div class="action-cluster">
+        <button id="btn-jump" class="action-btn secondary-btn btn-jump" type="button" aria-label="Jump">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5"></path>
+            <path d="M6 11l6-6 6 6"></path>
+          </svg>
+          <span>JUMP</span>
+        </button>
+
+        <button id="btn-dash" class="action-btn secondary-btn btn-dash" type="button" aria-label="Dash">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+          </svg>
+          <span>DASH</span>
+          <div id="dash-cd" class="cd-overlay"></div>
+        </button>
+
+        <button id="btn-reload" class="action-btn secondary-btn btn-reload" type="button" aria-label="Reload">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+          <span>RELOAD</span>
+        </button>
+
+        <button id="btn-fire" class="action-btn fire-btn" type="button" aria-label="Fire Weapon">
+          <div class="fire-ring"></div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <circle cx="12" cy="12" r="7"></circle>
+            <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+            <line x1="12" y1="2" x2="12" y2="5"></line>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+            <line x1="2" y1="12" x2="5" y2="12"></line>
+            <line x1="19" y1="12" x2="22" y2="12"></line>
+          </svg>
+          <span>FIRE</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TITLE OVERLAY ================= -->
+  <section id="screen-title" class="overlay-screen">
+    <div class="title-card glass-panel">
+      <div class="title-badge">CYBER ARENA SHOOTER</div>
+      <h1 class="game-logo">
+        <span class="logo-wave">WAVE</span><span class="logo-dash">-</span><span class="logo-fps">FPS</span>
+      </h1>
+      <p class="title-tagline">Survive escalating neon cyber-mech waves with smooth touch or desktop controls.</p>
+
+      <div id="best-score-pill" class="best-pill hidden">
+        BEST SCORE: <strong id="best-score-val">0</strong> &nbsp;•&nbsp; BEST WAVE: <strong id="best-wave-val">01</strong>
+      </div>
+
+      <div class="controls-preview">
+        <div class="ctrl-chip">
+          <span class="ctrl-icon">🕹️</span>
+          <div>
+            <strong>Left Thumb</strong>
+            <span>Move &amp; Strafe</span>
+          </div>
+        </div>
+        <div class="ctrl-chip">
+          <span class="ctrl-icon">🎯</span>
+          <div>
+            <strong>Right Swipe</strong>
+            <span>Up=Up • Down=Down</span>
+          </div>
+        </div>
+        <div class="ctrl-chip">
+          <span class="ctrl-icon">⚡</span>
+          <div>
+            <strong>Hold Fire</strong>
+            <span>Shoot &amp; Aim Together</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-play" class="primary-cta" type="button">
+          <span>DEPLOY TO ARENA</span>
+        </button>
+        <div class="title-sub-actions">
+          <button id="btn-open-settings" class="secondary-cta" type="button">SETTINGS</button>
+          <button id="btn-fullscreen-title" class="secondary-cta" type="button">FULLSCREEN</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PAUSE / SETTINGS OVERLAY ================= -->
+  <section id="screen-settings" class="overlay-screen hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <h2 id="settings-title">TACTICAL SETTINGS</h2>
+        <button id="btn-close-settings" class="close-x" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="settings-list">
+        <div class="setting-row">
+          <div class="setting-meta">
+            <label for="opt-sens">Aim Sensitivity</label>
+            <span id="opt-sens-val" class="setting-val">1.0x</span>
+          </div>
+          <input id="opt-sens" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-meta">
+            <label>HUD &amp; Button Size</label>
+            <span class="setting-hint">Tuned for Galaxy S24+</span>
+          </div>
+          <div class="seg-group" id="opt-uiscale">
+            <button type="button" data-val="0.9">Compact</button>
+            <button type="button" data-val="1.0" class="selected">Large</button>
+            <button type="button" data-val="1.16">XL</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-meta">
+            <label>Graphics &amp; Bloom</label>
+          </div>
+          <div class="seg-group" id="opt-quality">
+            <button type="button" data-val="high" class="selected">High + Bloom</button>
+            <button type="button" data-val="smooth">Ultra Smooth</button>
+          </div>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <div class="setting-meta">
+            <label for="opt-autofire">Auto-Fire on Target</label>
+            <span class="setting-hint">Fires automatically when aiming at an enemy</span>
+          </div>
+          <label class="switch">
+            <input id="opt-autofire" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <div class="setting-meta">
+            <label for="opt-sound">Synth Sound Effects</label>
+          </div>
+          <label class="switch">
+            <input id="opt-sound" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-resume" class="primary-cta hidden" type="button">RESUME BATTLE</button>
+        <button id="btn-fullscreen-modal" class="secondary-cta" type="button">TOGGLE FULLSCREEN</button>
+        <button id="btn-quit" class="danger-cta hidden" type="button">MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= GAME OVER OVERLAY ================= -->
+  <section id="screen-gameover" class="overlay-screen hidden">
+    <div class="modal-card glass-panel gameover-card">
+      <div class="title-badge danger-badge">SIGNAL LOST</div>
+      <h2 class="gameover-title">SYSTEM OVERRUN</h2>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">WAVE REACHED</span>
+          <strong id="go-wave" class="stat-val cyan-glow">01</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">FINAL SCORE</span>
+          <strong id="go-score" class="stat-val magenta-glow">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">ELIMINATIONS</span>
+          <strong id="go-kills" class="stat-val">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">HEADSHOTS</span>
+          <strong id="go-headshots" class="stat-val gold-glow">0</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-retry" class="primary-cta" type="button">PLAY AGAIN</button>
+        <button id="btn-go-menu" class="secondary-cta" type="button">MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070512">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WaveFPS">
+<title>Wave FPS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <!-- top row -->
+    <div id="topRow">
+      <div class="hud-panel glass" id="wavePanel">
+        <div class="hud-label">Wave</div>
+        <div class="hud-value" id="waveNum">1</div>
+      </div>
+      <div class="hud-panel glass" id="scorePanel">
+        <div class="hud-label">Score</div>
+        <div class="hud-value" id="scoreNum">0</div>
+      </div>
+      <div class="hud-panel glass" id="enemyPanel">
+        <div class="hud-label">Hostiles</div>
+        <div class="hud-value" id="enemyNum">0</div>
+      </div>
+      <button id="pauseBtn" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.6" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1.6" fill="currentColor"/></svg>
+      </button>
+    </div>
+
+    <!-- crosshair -->
+    <div id="crosshair">
+      <span class="ch ch-t"></span><span class="ch ch-b"></span>
+      <span class="ch ch-l"></span><span class="ch ch-r"></span>
+      <span class="ch-dot"></span>
+    </div>
+    <div id="hitmarker" class="hidden">
+      <span class="hm hm-1"></span><span class="hm hm-2"></span>
+      <span class="hm hm-3"></span><span class="hm hm-4"></span>
+    </div>
+
+    <!-- center banner -->
+    <div id="banner" class="hidden">
+      <div id="bannerMain"></div>
+      <div id="bannerSub"></div>
+    </div>
+
+    <!-- health bar -->
+    <div id="hpWrap" class="glass">
+      <div id="hpBarBg">
+        <div id="hpGhost"></div>
+        <div id="hpBar"></div>
+        <div id="hpTicks"></div>
+      </div>
+      <div id="hpText">100</div>
+      <div id="hpLabel">INTEGRITY</div>
+    </div>
+
+    <!-- ammo -->
+    <div id="ammoWrap" class="glass">
+      <div id="ammoNum">30</div>
+      <div id="ammoSub">/ 30 &nbsp;RDS</div>
+      <div id="reloadHint" class="hidden">RELOADING</div>
+    </div>
+
+    <!-- movement joystick -->
+    <div id="joyBase" class="hidden"><div id="joyKnob"></div></div>
+
+    <!-- fire button -->
+    <button id="fireBtn" aria-label="Fire">
+      <span class="fire-ring"></span>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" stroke-width="5"/>
+        <circle cx="50" cy="50" r="9" fill="currentColor"/>
+        <line x1="50" y1="6"  x2="50" y2="24" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+        <line x1="50" y1="76" x2="50" y2="94" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+        <line x1="6"  y1="50" x2="24" y2="50" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+        <line x1="76" y1="50" x2="94" y2="50" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <!-- full-screen fx -->
+    <div id="vignette"></div>
+    <div id="dmgFlash"></div>
+    <div id="lowhp" class="hidden"></div>
+  </div>
+
+  <!-- ================= START SCREEN ================= -->
+  <div id="startScreen">
+    <div class="card glass">
+      <div id="titleGlow">WAVE<span>FPS</span></div>
+      <div id="tagline">Survive the neon assault. Endless waves. One gun.</div>
+      <div id="controlsHelp">
+        <div class="help-row">
+          <span class="help-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span>
+          <span class="help-txt"><b>Left side</b> — drag to move</span>
+        </div>
+        <div class="help-row">
+          <span class="help-ic"><svg viewBox="0 0 24 24"><path d="M12 2 L20 20 L12 15 L4 20 Z" fill="currentColor"/></svg></span>
+          <span class="help-txt"><b>Right side</b> — drag to aim (up&nbsp;=&nbsp;up)</span>
+        </div>
+        <div class="help-row">
+          <span class="help-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2"/></svg></span>
+          <span class="help-txt"><b>Fire</b> — hold the button</span>
+        </div>
+      </div>
+      <button id="playBtn" class="big-btn">▶&nbsp;&nbsp;START MISSION</button>
+      <div id="bestLine" class="hidden">BEST&nbsp;SCORE&nbsp;<span id="bestScore">0</span></div>
+    </div>
+  </div>
+
+  <!-- ================= PAUSE ================= -->
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="card glass">
+      <div class="card-title">PAUSED</div>
+      <button id="resumeBtn" class="big-btn">RESUME</button>
+      <button id="quitBtn" class="ghost-btn">QUIT TO MENU</button>
+    </div>
+  </div>
+
+  <!-- ================= GAME OVER ================= -->
+  <div id="overScreen" class="overlay hidden">
+    <div class="card glass">
+      <div class="card-title over-title">YOU&nbsp;DIED</div>
+      <div class="stats">
+        <div class="stat"><div class="stat-v" id="finalScore">0</div><div class="stat-l">SCORE</div></div>
+        <div class="stat"><div class="stat-v" id="finalWave">1</div><div class="stat-l">WAVE</div></div>
+        <div class="stat"><div class="stat-v" id="finalKills">0</div><div class="stat-l">KILLS</div></div>
+      </div>
+      <div id="newBest" class="hidden">★ NEW BEST SCORE ★</div>
+      <button id="retryBtn" class="big-btn">↻&nbsp;&nbsp;RETRY</button>
+    </div>
+  </div>
+
+  <!-- WebGL fallback -->
+  <div id="noWebGL" class="hidden">
+    <div class="card glass">
+      <div class="card-title">WEBGL UNAVAILABLE</div>
+      <p style="text-align:center;color:var(--dim);padding:8px 4px">Your browser can't start 3D graphics. Try Chrome, Safari, or Edge.</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

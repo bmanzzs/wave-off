@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Wave FPS</title>
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Wave FPS — a first-person wave shooter that runs in your browser.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="hud" id="hud">
+  <!-- top bar -->
+  <div class="topbar">
+    <div class="panel hp-panel">
+      <div class="hp-label">HULL</div>
+      <div class="hp-bar"><div id="hpFill"></div><span id="hpText">100</span></div>
+    </div>
+    <div class="panel wave-panel">
+      <div class="wave-label">WAVE</div>
+      <div id="waveNum">1</div>
+    </div>
+    <div class="panel score-panel">
+      <div class="score-label">SCORE</div>
+      <div id="scoreVal">0</div>
+      <div class="kills"><span id="killVal">0</span> KILLS</div>
+    </div>
+  </div>
+
+  <!-- crosshair -->
+  <div id="cross">
+    <i class="t t1"></i><i class="t t2"></i><i class="t t3"></i><i class="t t4"></i><b class="dot"></b>
+  </div>
+  <div id="hitmark"></div>
+
+  <div id="banner"><div id="bannerMain">WAVE 1</div><div id="bannerSub">INCOMING</div></div>
+  <div id="toast"></div>
+  <div id="vignette"></div>
+
+  <!-- touch controls -->
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div class="btn-zone">
+    <button id="reloadBtn">RELOAD</button>
+    <button id="fireBtn"><span>FIRE</span></button>
+  </div>
+
+  <div id="ammoWrap" class="panel"><span id="ammoVal">30</span><i>RDY</i><span id="reloadTag">RELOADING…</span></div>
+</div>
+
+<div id="startScreen">
+  <div id="titleBlock">
+    <div id="gameTitle">WAVE<span>FPS</span></div>
+    <div id="tagline">SURVIVE THE WAVES</div>
+  </div>
+  <div id="howTo">
+    <div class="how"><b>Left thumb</b><span>drag to move</span></div>
+    <div class="how"><b>Right thumb</b><span>drag to aim — swipe up to look up</span></div>
+    <div class="how"><b>FIRE button</b><span>hold to auto-fire · tap screen to quick-shoot</span></div>
+    <div class="how"><b>Desktop</b><span>WASD + mouse · click to lock · click to fire</span></div>
+  </div>
+  <button id="playBtn">PLAY</button>
+  <div id="installHint">Tip: open in Chrome and “Add to Home screen” to play full-screen.</div>
+</div>
+
+<div id="overScreen" class="hidden">
+  <div id="overTitle">YOU DIED</div>
+  <div id="finalStats"></div>
+  <button id="retryBtn">RETRY</button>
+</div>
+
+<script type="module" src="game.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+</script>
+</body>
+</html>
